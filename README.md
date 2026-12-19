@@ -35,7 +35,27 @@ Runs on Pixeltable Cloud (1 vCPU / 2 GB): BLIP, CLAP and the audio index all com
 
 **v0 result:** the pipeline works end to end, but the sound choices are poor. Captions describe what is visible, not what happens, so a visible cannon triggers explosion sounds before it fires; single frames miss events; low-confidence matches still play; and the library lacks key sounds (explosion, crash, outdoor train). BLIP errors also carry through (a caption with a hallucinated dog retrieves sheep and dog sounds).
 
-**v1 plan:** short video segments with several frames each, a reasoning model that describes the action and the expected sound events using the previous segment as context, CLAP retrieval with voting across several phrasings, a confidence threshold (silence when unsure), separate ambience and event layers, and a larger sound library (FSD50K subset).
+**v1 and v2:** a local vision-language model described the action per shot (v1) and in overlapping 4 s windows with a running story (v2). Stored 4 fps stills showed the frames were correct but the model's reading was not: at ~1 fps fast actions were never seen, actions crossed camera cuts, and a running story carried early mistakes forward.
+
+**v3 (current):** perception and sound are separated. The action log is written from the stored stills (an oracle for perception, `ground_truth/*_foley.csv`), each row phrased as sound words (source, material, action, where heard). CLAP searches a CC0 / CC-BY subset of FSD50K with three phrasings per row, merged by reciprocal rank fusion, and rows below a similarity threshold stay silent. Ambience and events are separate layers, and a MusicGen score is a stored computed column. On *Spring* (2019), with its original soundtrack removed, v3 comes much closer to the original than v0.
+
+```
+ground_truth/<clip>_foley.csv -> foley_v3/log (3 sound-word queries per row)
+      -> CLAP search per query (FSD50K library) -> rank fusion -> threshold
+      -> ambience + event layers + MusicGen score -> with_audio -> MP4
+```
+
+### 3. Multilingual lecture (`lecture/`)
+
+Search a lecture by meaning and watch a segment in five languages.
+
+```
+lecture video -> extract_audio -> Whisper (base.en) -> 705 timed segments -> sentence-embedding index
+segment 56:49-58:47 -> subtitle lines -> opus-mt translation (es, fr, de, zh) as computed columns
+      -> one MP4 with five selectable subtitle tracks + .srt / .vtt per language
+```
+
+**Result:** Whisper `base.en` scored 5.7% WER against MIT's official captions. "How should a talk end?" finds 54:30 ("This is the worst possible way to end a talk.").
 
 ## Running
 
@@ -50,7 +70,20 @@ python -m hallucination_spotter.render
 pxt schema update silent_film_foley/app.py pxt://<org>:main   # or /foley for local
 python -m silent_film_foley.load_data pxt://<org>:main
 python -m silent_film_foley.render pxt://<org>:main
+
+# Silent Film Foley v3 (local)
+python -m silent_film_foley.fsd_library     # build the FSD50K sound library
+python -m silent_film_foley.oracle          # action log -> sound search
+FOLEY_DIR=foley_v3 TAG=v3 python -m silent_film_foley.v1_render
+
+# Multilingual lecture (lecture video and official captions in lecture/data/)
+python -m lecture.transcribe                         # transcribe + index
+python -m lecture.transcribe "how should a talk end" # search by meaning
+python -m lecture.accuracy                           # WER against the official captions
+python -m lecture.subtitles                          # translate + subtitled MP4
 ```
+
+Code here uses the notebook-style API (`pxt.create_table`, `add_computed_column`) on Pixeltable 0.7.18 (October 2026). Current Pixeltable recommends `TableModel` classes in `app.py` for applications.
 
 ### Data
 
@@ -62,8 +95,11 @@ Media files are not committed to the repository.
 ## Credits
 
 - *The General* (1926), Buster Keaton: public domain.
+- *Spring* (2019), Blender Studio: CC BY.
+- *How to Speak*, Patrick Winston, MIT OpenCourseWare (RES.TLL-005): CC BY-NC-SA. Subtitled versions are shared under the same license.
 - ESC-50: K. J. Piczak, *ESC: Dataset for Environmental Sound Classification* (CC BY-NC).
-- Models: Gemma 4, YOLOX, BLIP (Salesforce), CLAP (LAION).
+- FSD50K: Fonseca et al.; only CC0 and CC-BY clips are used.
+- Models: Gemma 4, YOLOX, BLIP (Salesforce), CLAP (LAION), MusicGen (Meta, CC-BY-NC weights), Whisper (OpenAI), opus-mt (Helsinki-NLP), all-MiniLM-L6-v2.
 - CHAIR metric: Rohrbach et al., *Object Hallucination in Image Captioning* (2018).
 
 ## Beta feedback

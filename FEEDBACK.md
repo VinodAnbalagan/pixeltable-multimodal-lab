@@ -13,7 +13,7 @@ Legend: ✅ worked well · ⚠️ friction / confusing · ❌ broken
 | # | Step | Status | Notes |
 |---|---|---|---|
 | 1 | `uv sync` + `pxt --version` | ✅ | Clean install, printed `pxt 0.7.12` as documented. |
-| 2 | `pxt init` | ✅ | Printed `already configured by pyproject.toml` (the guide says it prints `wrote pyproject.toml`). Minor wording mismatch. |
+| 2 | `pxt init` | ✅ | Detected the existing `pyproject.toml` configuration. |
 | 3 | `pxt service example --out app.py` | ✅ | Wrote the simple example app. Replaces the repo's autocropper `app.py` by design (it returns in `build-an-app.md`). |
 | 7 | `curl` POST to `/docs` | ✅ | Returned `id`, `title_upper`, `summary` exactly as the guide shows. |
 | 8 | `pxt dashboard` | ✅ | Opened instantly. The table card (inputs vs computed columns, with UDF badges) and the "Column Data Flow" view make the pipeline easy to understand at a glance. |
@@ -47,27 +47,28 @@ Legend: ✅ worked well · ⚠️ friction / confusing · ❌ broken
 |---|---|---|---|
 | 1 | `@pxt.udf` in a standalone script | ✅ | Defining a UDF at the top level of a script raises a clear error explaining to move it into an importable module. Fixed in one step. |
 | 2 | Frame iterator + YOLOX on a 19 s video | ✅ | `frame_iterator(fps=1)` produced 19 frames instantly; `yolox_m` on all frames took ~46 s on an M-series Mac. Stored computed columns mean re-running the script skips finished work, which is great for iterating. |
-| 3 | `av` vs `cv2` dylib warning | ⚠️ | With `pixeltable` + `pixeltable-yolox` installed together, macOS prints `objc: Class AVFFrameReceiver is implemented in both .../av/.dylibs/libavdevice... and .../cv2/.dylibs/libavdevice...`. No functional problems observed; only the warning. |
-| 4 | Stored stills as an audit trail | ✅ | `frame_iterator(fps=4)` plus a stored computed image column gave a screenshot every 0.25 s. Reading them as contact sheets let us verify exactly what a vision model was given, and settle timing questions (e.g. when the cannon fires) that pausing a video player could not. Frames from the iterator are unstored by default, so this needs the extra stored column; a short docs note on "keep the frames your model saw" would help. |
-| 5 | Retrying only failed rows | ✅ | A second computed column that keeps good results and re-calls the model only for failed rows recomputed 3 of 9 shots in 173 s instead of re-running all 9 (~35 min). Incremental computation made this cheap. |
-| 6 | Comparing variants as columns | ✅ | Several versions of the same step (`timeline`, `timeline_final`, `timeline_v2`) lived side by side on one view, so outputs could be compared without copying data. |
-| 7 | `video_splitter` with computed split points | ✅ | `segment_times=` accepted a computed column (cut times derived from `scene_detect_content`), giving one row per shot. |
-| 8 | `scene_detect_content` defaults on old film | ⚠️ | On a 1926 black-and-white clip it missed one hard cut (~24.4 s) at default settings. Expected behaviour for a content detector, but worth knowing when using shots as units. |
-| 9 | Script-style audio embedding index | ✅ | `add_embedding_index('audio', audio_embed=clap_audio, string_embed=clap_text)` with custom CLAP UDFs worked, and `similarity(string=...)` searched audio by text. |
-| 10 | Ordered, stateful processing | ⚠️ | A step that depends on the previous row (a running "story so far" across consecutive video windows) does not fit computed columns, which are computed per row independently. It worked as a script loop that inserts one row per window, but a pattern for ordered or windowed computations over an iterator view would be useful. |
-| 11 | Long-running UDF calls | ✅ | UDFs calling a local model through an OpenAI-compatible client ran for several minutes per row without timeouts or errors from Pixeltable. |
-| 12 | Generated audio as a computed column | ✅ | A UDF returning `pxt.Audio` (MusicGen text-to-music) worked as a computed column. Each piece is generated once and stored; changing only mix settings with `update()` left the audio untouched, so iterating on the mix took seconds instead of regenerating. |
-| 13 | Audio library index at scale (local) | ✅ | A CLAP embedding index over a filtered FSD50K subset (CC0 / CC-BY clips) built locally with the same `add_embedding_index` call as the 200-clip ESC-50 library. |
-| 14 | `overlay_text` with apostrophes | ❌ | Text containing a straight apostrophe followed by a comma fails, e.g. `Et la raison est qu'au début d'une conversation, les gens…` → `No such filter: 'les gens mettent encore leur:fontsize=20…'`. The apostrophe ends the quoted `drawtext` text, so the comma is read as a filter separator. Common in French and in English contractions. Workaround: replace `'` with `’`. |
-| 15 | `overlay_text` needs `drawtext` | ⚠️ | Homebrew's default `ffmpeg` on macOS is built without libfreetype, so `overlay_text` fails with `No such filter: 'drawtext'`. Installing `ffmpeg-full` fixed it. A note in the `overlay_text` docs would help. |
-| 16 | `clip()` on a file with extra streams | ⚠️ | On an archive.org MP4, `clip()` (which maps all streams, `-map 0`) failed with `Could not find tag for codec h264 in stream #3`. A stream copy keeping only `0:v:0` and `0:a:0` fixed it. An option to keep only the main video/audio streams would help. |
-| 17 | Whisper + translation pipeline | ✅ | `extract_audio` → `whisper.transcribe` on a 1-hour lecture, a sentence-embedding index over 705 segments, and `translation()` with four opus-mt models as computed columns all worked first time. Whisper `base.en` scored 5.7% WER against MIT's official captions. |
+| 3 | Stored stills as an audit trail | ✅ | `frame_iterator(fps=4)` plus a stored computed image column gave a screenshot every 0.25 s. Reading them as contact sheets let us verify exactly what a vision model was given, and settle timing questions (e.g. when the cannon fires) that pausing a video player could not. Frames from the iterator are unstored by default, so this needs the extra stored column; a short docs note on "keep the frames your model saw" would help. |
+| 4 | Retrying only failed rows | ✅ | A second computed column that keeps good results and re-calls the model only for failed rows recomputed 3 of 9 shots in 173 s instead of re-running all 9 (~35 min). Incremental computation made this cheap. |
+| 5 | Comparing variants as columns | ✅ | Several versions of the same step (`timeline`, `timeline_final`, `timeline_v2`) lived side by side on one view, so outputs could be compared without copying data. |
+| 6 | `video_splitter` with computed split points | ✅ | `segment_times=` accepted a computed column (cut times derived from `scene_detect_content`), giving one row per shot. |
+| 7 | Script-style audio embedding index | ✅ | `add_embedding_index('audio', audio_embed=clap_audio, string_embed=clap_text)` with custom CLAP UDFs worked, and `similarity(string=...)` searched audio by text. |
+| 8 | Ordered, stateful processing | ⚠️ | A step that depends on the previous row (a running "story so far" across consecutive video windows) does not fit computed columns, which are computed per row independently. It worked as a script loop that inserts one row per window, but a pattern for ordered or windowed computations over an iterator view would be useful. |
+| 9 | Long-running UDF calls | ✅ | UDFs calling a local model through an OpenAI-compatible client ran for several minutes per row without timeouts or errors from Pixeltable. |
+| 10 | Generated audio as a computed column | ✅ | A UDF returning `pxt.Audio` (MusicGen text-to-music) worked as a computed column. Each piece is generated once and stored; changing only mix settings with `update()` left the audio untouched, so iterating on the mix took seconds instead of regenerating. |
+| 11 | Audio library index at scale (local) | ✅ | A CLAP embedding index over a filtered FSD50K subset (CC0 / CC-BY clips) built locally with the same `add_embedding_index` call as the 200-clip ESC-50 library. |
+| 12 | `overlay_text` with apostrophes | ❌ | Text containing a straight apostrophe followed by a comma fails, e.g. `Et la raison est qu'au début d'une conversation, les gens…` → `No such filter: 'les gens mettent encore leur:fontsize=20…'`. The apostrophe ends the quoted `drawtext` text, so the comma is read as a filter separator. Common in French and in English contractions. Workaround: replace `'` with `’`. |
+| 13 | `overlay_text` needs `drawtext` | ⚠️ | Homebrew's default `ffmpeg` on macOS is built without libfreetype, so `overlay_text` fails with `No such filter: 'drawtext'`. Installing `ffmpeg-full` fixed it. A note in the `overlay_text` docs would help. |
+| 14 | `clip()` on a file with extra streams | ⚠️ | On an archive.org MP4, `clip()` (which maps all streams, `-map 0`) failed with `Could not find tag for codec h264 in stream #3`. A stream copy keeping only `0:v:0` and `0:a:0` fixed it. An option to keep only the main video/audio streams would help. |
+| 15 | Whisper + translation pipeline | ✅ | `extract_audio` → `whisper.transcribe` on a 1-hour lecture, a sentence-embedding index over 705 segments, and `translation()` with four opus-mt models as computed columns all worked first time. Whisper `base.en` scored 5.7% WER against MIT's official captions. |
 
 ---
 
 ## Things I liked
 
-- **Incremental computation.** Adding a column computed only that column; re-running a script skipped finished work. Iterating on a pipeline never meant re-calling the model.
+- **Incremental computation.** Adding a column computed only that column; re-running a script skipped finished work. Retrying only 3 failed shots took ~3 minutes instead of ~35 for all 9.
+- **Real models on the Community plan.** BLIP captioning and CLAP audio search ran on Cloud at 1 vCPU / 2 GB, with results matching the local run.
+- **Generated media as stored columns.** MusicGen audio is generated once and kept; changing the mix with `update()` took seconds.
+- **Speech and translation built in.** Whisper transcription, a semantic search index and translation into four languages, all as computed columns, worked first time (5.7% WER against MIT's official captions).
 - **Media as first-class types.** Video, image and audio columns, with frame extraction as a one-line view.
 - **Embedding index on audio.** Text-to-audio search with CLAP worked by declaring an index; no separate vector database.
 - **Same file, local or Cloud.** Only the target changes (`/foley` vs `pxt://org:main`), and results matched exactly across both.
