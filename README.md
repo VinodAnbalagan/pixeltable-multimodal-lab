@@ -2,6 +2,8 @@
 
 Three multimodal AI experiments built on [Pixeltable](https://github.com/pixeltable/pixeltable) with open models, run locally and on Pixeltable Cloud (beta): sound effects for silent films, a hallucination checker for vision-language models, and a lecture you can search by meaning and watch in five languages.
 
+**Write-up:** [Teaching a Pipeline to Hear Silent Films](https://vinodanbalagan.substack.com/p/teaching-a-pipeline-to-hear-silent) (The Meta Gradient)
+
 | Project | Question | Watch |
 |---|---|---|
 | [Silent Film Foley](#1-silent-film-foley-silent_film_foley) | Can a pipeline choose and place sound effects for a silent film? | [The General, v0 vs v3](https://vimeo.com/1256757431) · [Spring, v3](https://vimeo.com/1256758093) |
@@ -37,7 +39,7 @@ clip -> frame every 2 s -> BLIP caption -> sound prompt -> nearest sounds (CLAP 
 
 <img src="media/cannon_contact_sheet.jpg" alt="Contact sheet of stored stills around the cannon firing" width="100%">
 
-*Stored stills at 4 fps around the cannon firing (22 to 28 s). Reading these settled timing questions that pausing a video player could not.*
+*Stored stills at 4 fps: the cannon fires at 26.77 s, and at 28.27 s the film cuts inside the cab, so the landing is never shown. Reading these settled timing questions that pausing a video player could not.*
 
 **v3: separate perception from sound.** The action log is written from the stored stills (an oracle for perception, `ground_truth/*_foley.csv`), so the rest of the pipeline is tested on a correct description of the action.
 
